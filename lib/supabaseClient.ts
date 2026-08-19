@@ -16,6 +16,14 @@ if (!supabaseUrl || !supabaseServiceRoleKey) {
 
 export const supabase = createClient(supabaseUrl, supabaseServiceRoleKey, {
   auth: { persistSession: false },
+  // Force every request this client makes to skip Next.js's fetch cache.
+  // `export const dynamic = 'force-dynamic'` on the route alone wasn't
+  // enough — Supabase's internal fetch calls were still occasionally
+  // served from Vercel's Data Cache, showing stale rows after refresh.
+  global: {
+    fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+      fetch(input, { ...init, cache: 'no-store' }),
+  },
 });
 
 export type EntryRow = {
