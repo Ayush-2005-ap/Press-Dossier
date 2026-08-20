@@ -22,8 +22,9 @@ on demand.
 ## 2. Get an OpenAI API key
 
 Create one at [platform.openai.com/api-keys](https://platform.openai.com/api-keys).
-This is used server-side by the API routes (`gpt-4o-mini` by default —
-see `lib/extract.ts` if you want a different model).
+This is used server-side by the API routes for both field extraction
+(`gpt-5.5` by default — see `lib/extract.ts` if you want a cheaper/different
+model) and the "Discover new coverage" web search.
 
 ## 3. Configure environment variables
 

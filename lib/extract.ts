@@ -128,15 +128,31 @@ export async function extractFields(
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: 'gpt-4o-mini',
-      temperature: 0.2,
+      model: 'gpt-5.5',
+      reasoning_effort: 'medium',
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          name: 'extracted_fields',
+          strict: true,
+          schema: {
+            type: 'object',
+            properties: {
+              publication: { type: 'string' },
+              date: { type: 'string' },
+              author: { type: 'string' },
+              summary: { type: 'string' },
+            },
+            required: ['publication', 'date', 'author', 'summary'],
+            additionalProperties: false,
+          },
+        },
+      },
       messages: [
         {
           role: 'system',
           content: [
             'You extract structured metadata from press coverage, articles, or blog posts about Gurucharan Das and/or the Centre for Civil Society (CCS).',
-            'Respond with ONLY raw JSON, no markdown code fences, no commentary.',
-            'Schema: {"publication": string, "date": string, "author": string, "summary": string}',
             '',
             'Field-specific guidance:',
             '- publication: the journal, newspaper, website, or house name (e.g. "The Times of India", "CCS Blog"). Use "Unknown" only if truly undeterminable.',
