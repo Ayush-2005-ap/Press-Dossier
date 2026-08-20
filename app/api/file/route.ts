@@ -21,9 +21,9 @@ export async function POST(req: Request) {
       );
     }
 
-    let text: string;
+    let article: Awaited<ReturnType<typeof fetchArticleText>>;
     try {
-      text = await fetchArticleText(url);
+      article = await fetchArticleText(url);
     } catch (e: any) {
       // Signal to the client that it should fall back to asking for pasted text.
       return NextResponse.json(
@@ -32,7 +32,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const fields = await extractFields(url, text);
+    const fields = await extractFields(url, article.text, {
+      title: article.title,
+      publishedTime: article.publishedTime,
+    });
 
     const { data, error } = await supabase
       .from('entries')
