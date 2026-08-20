@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabaseClient';
+import { supabase, publicImageUrl } from '@/lib/supabaseClient';
 
 // Without this, Next.js caches this GET route's response at build/deploy
 // time, so newly filed entries wouldn't show up until the next deploy.
@@ -14,5 +14,12 @@ export async function GET() {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json({ entries: data });
+
+  // image_path is a storage path, not a browsable URL — resolve it here so
+  // the client never has to know the bucket layout.
+  const entries = (data || []).map((e) =>
+    e.image_path ? { ...e, image_url: publicImageUrl(e.image_path) } : e
+  );
+
+  return NextResponse.json({ entries });
 }

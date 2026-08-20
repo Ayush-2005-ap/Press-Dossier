@@ -117,7 +117,9 @@ input[type=text], input[type=password], textarea {
   border-radius: 2px;
   background: #fff;
   color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+input[type=text]:hover, input[type=password]:hover, textarea:hover { border-color: var(--muted); }
 input:focus, textarea:focus, button:focus, select:focus {
   outline: 2px solid var(--forest);
   outline-offset: 1px;
@@ -133,16 +135,32 @@ button {
   border-radius: 2px;
   padding: 11px 18px;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.05s ease;
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
 }
-button:active { transform: translateY(1px); }
+button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { cursor: not-allowed; opacity: 0.7; }
 .btn-primary { background: var(--forest); color: var(--paper-card); }
-.btn-primary:hover:not(:disabled) { background: var(--forest-light); }
+.btn-primary:hover:not(:disabled) {
+  background: var(--forest-light);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(31, 58, 52, 0.25);
+}
 .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--paper-line); }
-.btn-ghost:hover:not(:disabled) { color: var(--ink); border-color: var(--muted); }
-.btn-danger-text { background: transparent; color: var(--rust); border: none; padding: 4px 6px; font-size: 10.5px; }
-.btn-danger-text:hover { text-decoration: underline; }
+.btn-ghost:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--forest);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(26, 29, 26, 0.08);
+}
+.btn-danger-text {
+  background: transparent;
+  color: var(--rust);
+  border: none;
+  padding: 4px 6px;
+  font-size: 10.5px;
+  transition: color 0.15s ease;
+}
+.btn-danger-text:hover { text-decoration: underline; color: #8a3626; }
 
 .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
 
@@ -154,7 +172,11 @@ button:disabled { cursor: not-allowed; opacity: 0.7; }
   border-radius: 2px;
   display: none;
 }
-.status.show { display: block; }
+.status.show { display: block; animation: status-in 0.25s ease both; }
+@keyframes status-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .status.info { background: #eef0e6; color: var(--forest); }
 .status.error { background: #f6e6e1; color: var(--rust); }
 .status.success { background: #e9f0e3; color: var(--forest); }
@@ -179,7 +201,9 @@ button:disabled { cursor: not-allowed; opacity: 0.7; }
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
+.chip:hover:not(.active) { border-color: var(--forest); color: var(--forest); transform: translateY(-1px); }
 .chip.active { background: var(--forest); color: var(--paper-card); border-color: var(--forest); }
 
 select#sort-select {
@@ -190,7 +214,9 @@ select#sort-select {
   border-radius: 2px;
   background: #fff;
   color: var(--ink);
+  transition: border-color 0.15s ease;
 }
+select#sort-select:hover { border-color: var(--muted); }
 
 /* Discovery results */
 .discover-item {
@@ -198,9 +224,13 @@ select#sort-select {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 0;
+  padding: 12px 10px;
+  margin: 0 -10px;
   border-bottom: 1px dashed var(--paper-line);
+  border-radius: 2px;
+  transition: background 0.15s ease, padding-left 0.15s ease;
 }
+.discover-item:hover { background: rgba(31, 58, 52, 0.045); padding-left: 14px; }
 .discover-item:last-child { border-bottom: none; }
 .discover-item-title { font-family: 'Fraunces', serif; font-weight: 600; font-size: 14.5px; line-height: 1.3; }
 .discover-item-url { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--muted); word-break: break-all; margin-top: 2px; }
@@ -217,8 +247,54 @@ select#sort-select {
   white-space: nowrap;
 }
 
-/* Archive grid */
-.archive { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; margin-top: 16px; }
+/* Physical clipping upload */
+.dropzone {
+  position: relative;
+  width: 100%;
+  min-height: 120px;
+  border: 1px dashed var(--paper-line);
+  border-radius: 3px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.dropzone:hover { border-color: var(--forest); background: #fdfcf7; }
+.dropzone.has-preview { border-style: solid; }
+.dropzone-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.dropzone-hint {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  padding: 20px;
+}
+.dropzone-icon { display: block; font-size: 22px; margin-bottom: 6px; transition: transform 0.2s ease; }
+.dropzone:hover .dropzone-icon { transform: translateY(-3px) scale(1.08); }
+.dropzone-preview {
+  max-width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  display: block;
+}
+
+/* Archive grid — a true waterfall/masonry layout via CSS columns, not CSS
+   Grid. Grid stretches every card in a row to match the row's tallest card,
+   which left visible blank space in shorter ones; multi-column layout lets
+   each card be exactly its own content height, stacked tight in whichever
+   column it lands in — a Pinterest-style fit with zero wasted space. */
+.archive {
+  columns: 300px;
+  column-gap: 18px;
+  margin-top: 16px;
+}
 .card {
   background: var(--paper-card);
   border: 1px solid var(--paper-line);
@@ -226,7 +302,45 @@ select#sort-select {
   padding: 18px 18px 14px;
   position: relative;
   box-shadow: 0 1px 0 rgba(26, 29, 26, 0.04);
+  animation: card-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  margin: 0 0 18px;
 }
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(26, 29, 26, 0.09);
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px) rotate(-0.6deg); }
+  to { opacity: 1; transform: translateY(0) rotate(0); }
+}
+.card-new { animation: card-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both, card-flash 1.3s ease; }
+@keyframes card-flash {
+  0% { box-shadow: 0 0 0 0 rgba(168, 67, 47, 0.45); }
+  40% { box-shadow: 0 0 0 6px rgba(168, 67, 47, 0.12); }
+  100% { box-shadow: 0 1px 0 rgba(26, 29, 26, 0.04); }
+}
+.card-photo { padding-top: 0; overflow: hidden; }
+.card-photo-frame {
+  display: block;
+  margin: 0 -18px 14px;
+  background: #e9e2cf;
+  border-bottom: 1px solid var(--paper-line);
+}
+.card-photo-img {
+  width: 100%;
+  /* contain, not cover: a photographed clipping is meant to be read — never
+     crop text off the edges to force a fixed box. No cap on how much of it
+     shows either, so long clippings stay fully legible instead of shrunk. */
+  max-height: 520px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  transition: transform 0.2s ease;
+}
+.card-photo-frame:hover .card-photo-img { transform: scale(1.015); }
 .card::before {
   content: '';
   position: absolute;
@@ -235,7 +349,9 @@ select#sort-select {
   border-radius: 50%;
   background: var(--paper);
   border: 1px solid var(--paper-line);
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
+.card:hover::before { background: var(--rust); border-color: var(--rust); transform: scale(1.2); }
 .card-head { padding-left: 22px; margin-bottom: 10px; }
 .card-pub { font-family: 'Fraunces', serif; font-weight: 600; font-size: 17px; line-height: 1.25; color: var(--ink); }
 .card-meta-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--muted); }
@@ -250,12 +366,22 @@ select#sort-select {
   border-radius: 2px;
   padding: 1px 6px;
   transform: rotate(-2deg);
+  transition: transform 0.2s ease;
 }
+.card:hover .stamp { transform: rotate(0deg); }
 .card-divider { border: none; border-top: 1px dashed var(--paper-line); margin: 12px 0; }
 .card-summary { font-size: 13.5px; line-height: 1.55; color: #37372f; padding-left: 22px; }
 .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-left: 22px; }
-.card-link { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--forest); text-decoration: none; word-break: break-all; }
-.card-link:hover { text-decoration: underline; }
+.card-link {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--forest);
+  text-decoration: none;
+  word-break: break-all;
+  display: inline-block;
+  transition: color 0.15s ease;
+}
+.card-link:hover { text-decoration: underline; color: var(--rust); }
 
 .empty-state {
   text-align: center;
@@ -280,6 +406,19 @@ select#sort-select {
   margin-right: 6px;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .card-new, .status.show, .spinner { animation: none !important; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+  .card:hover,
+  .btn-primary:hover:not(:disabled),
+  .btn-ghost:hover:not(:disabled),
+  .chip:hover:not(.active),
+  button:active:not(:disabled),
+  .dropzone:hover .dropzone-icon {
+    transform: none;
+  }
+}
 
 @media (max-width: 560px) {
   .masthead { flex-direction: column; align-items: flex-start; }

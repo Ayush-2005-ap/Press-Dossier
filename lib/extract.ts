@@ -100,26 +100,45 @@ function budgetContent(
   return `${head}\n\n[... middle of article omitted for length ...]\n\n${tail}`;
 }
 
+const FIELDS_JSON_SCHEMA = {
+  type: 'json_schema' as const,
+  json_schema: {
+    name: 'extracted_fields',
+    strict: true,
+    schema: {
+      type: 'object',
+      properties: {
+        publication: { type: 'string' },
+        date: { type: 'string' },
+        author: { type: 'string' },
+        summary: { type: 'string' },
+      },
+      required: ['publication', 'date', 'author', 'summary'],
+      additionalProperties: false,
+    },
+  },
+};
+
+const AUTHOR_GUIDANCE = [
+  '- author: the byline. This is the field most often missed, so check thoroughly and don\'t pattern-match on exact wording — publishers each phrase their byline label differently ("By", "Written by", "Published By -", "Author:", "Posted by", "Text:", or no label at all, just a name). Instead, look for the SHAPE of a byline:',
+  '  * A personal name (plain text or a hyperlink to what looks like an author/profile page — URLs containing "/author/", "/profile/", "/writer/" etc. are a strong signal) sitting near the headline and/or right next to the publish date/timestamp. Whatever word or punctuation comes before that name ("By", "Published By -", a colon, or nothing at all), the name itself is the author — don\'t require an exact label phrase to match.',
+  '  * A wire-agency dateline embedded in the first sentence, e.g. "New Delhi, Aug 8 (PTI)" or "(ANI)" / "(IANS)" / "(Reuters)" / "(AFP)". If no individual is named this way, use the agency itself as the author (e.g. "PTI").',
+  '  * If the publication itself IS a wire agency (e.g. publication is "Press Trust of India", "PTI", "ANI", "IANS", "Reuters") and no individual byline is found anywhere, use the agency\'s own name as the author instead of "Unknown" — a wire agency\'s own site rarely re-tags its own copy with its own name inline, but it is still the credited source.',
+  '  * An author bio box or "About the author" section near the END of the piece — the article text you\'re given may include both the start and the end of the page, so check both, not just the top.',
+  '  * A named editor/curator credit ("Edited by NAME") if no writer byline exists.',
+  '  Only use "Unknown" if you\'ve checked all of the above and genuinely find no name or agency credited anywhere.',
+].join('\n');
+
 /**
- * Sends article text to OpenAI and asks for structured metadata about
- * coverage of Gurucharan Das / the Centre for Civil Society (CCS).
+ * Shared plumbing for both text-based and image-based extraction: calls
+ * OpenAI chat completions with the shared JSON schema, parses the result,
+ * and applies the deterministic wire-agency fallback.
  */
-export async function extractFields(
-  url: string,
-  articleText: string,
-  hints: { title?: string; publishedTime?: string } = {}
-): Promise<ExtractedFields> {
+async function runExtraction(messages: any[]): Promise<ExtractedFields> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error('Server is missing the OPENAI_API_KEY environment variable.');
   }
-
-  const hintLines = [
-    hints.title ? `Page title (from site metadata): ${hints.title}` : null,
-    hints.publishedTime ? `Published time (from site metadata): ${hints.publishedTime}` : null,
-  ]
-    .filter(Boolean)
-    .join('\n');
 
   const resp = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -130,48 +149,8 @@ export async function extractFields(
     body: JSON.stringify({
       model: 'gpt-5.5',
       reasoning_effort: 'medium',
-      response_format: {
-        type: 'json_schema',
-        json_schema: {
-          name: 'extracted_fields',
-          strict: true,
-          schema: {
-            type: 'object',
-            properties: {
-              publication: { type: 'string' },
-              date: { type: 'string' },
-              author: { type: 'string' },
-              summary: { type: 'string' },
-            },
-            required: ['publication', 'date', 'author', 'summary'],
-            additionalProperties: false,
-          },
-        },
-      },
-      messages: [
-        {
-          role: 'system',
-          content: [
-            'You extract structured metadata from press coverage, articles, or blog posts about Gurucharan Das and/or the Centre for Civil Society (CCS).',
-            '',
-            'Field-specific guidance:',
-            '- publication: the journal, newspaper, website, or house name (e.g. "The Times of India", "CCS Blog"). Use "Unknown" only if truly undeterminable.',
-            '- date: publication date, prefer YYYY-MM-DD. If a "Published time" hint is given below, trust it over any date you infer from the prose. If only a year or month is known, give your best partial guess. Use "Unknown" only as a last resort.',
-            '- author: the byline. This is the field most often missed, so check thoroughly and don\'t pattern-match on exact wording — publishers each phrase their byline label differently ("By", "Written by", "Published By -", "Author:", "Posted by", "Text:", or no label at all, just a name). Instead, look for the SHAPE of a byline:',
-            '  * A personal name (plain text or a hyperlink to what looks like an author/profile page — URLs containing "/author/", "/profile/", "/writer/" etc. are a strong signal) sitting near the headline and/or right next to the publish date/timestamp. Whatever word or punctuation comes before that name ("By", "Published By -", a colon, or nothing at all), the name itself is the author — don\'t require an exact label phrase to match.',
-            '  * A wire-agency dateline embedded in the first sentence, e.g. "New Delhi, Aug 8 (PTI)" or "(ANI)" / "(IANS)" / "(Reuters)" / "(AFP)". If no individual is named this way, use the agency itself as the author (e.g. "PTI").',
-            '  * If the publication itself IS a wire agency (e.g. publication is "Press Trust of India", "PTI", "ANI", "IANS", "Reuters") and no individual byline is found anywhere, use the agency\'s own name as the author instead of "Unknown" — a wire agency\'s own site rarely re-tags its own copy with its own name inline, but it is still the credited source.',
-            '  * An author bio box or "About the author" section near the END of the piece — the article text you\'re given may include both the start and the end of the page, so check both, not just the top.',
-            '  * A named editor/curator credit ("Edited by NAME") if no writer byline exists.',
-            '  Only use "Unknown" if you\'ve checked all of the above and genuinely find no name or agency credited anywhere.',
-            '- summary: 2-4 sentences summarizing the piece, focused on what it covers regarding Gurucharan Das and/or CCS.',
-          ].join('\n'),
-        },
-        {
-          role: 'user',
-          content: `URL: ${url}${hintLines ? `\n${hintLines}` : ''}\n\nPage content:\n${budgetContent(articleText, hints.title)}`,
-        },
-      ],
+      response_format: FIELDS_JSON_SCHEMA,
+      messages,
     }),
   });
 
@@ -212,6 +191,75 @@ export async function extractFields(
   }
 
   return parsed;
+}
+
+/**
+ * Sends article text to OpenAI and asks for structured metadata about
+ * coverage of Gurucharan Das / the Centre for Civil Society (CCS).
+ */
+export async function extractFields(
+  url: string,
+  articleText: string,
+  hints: { title?: string; publishedTime?: string } = {}
+): Promise<ExtractedFields> {
+  const hintLines = [
+    hints.title ? `Page title (from site metadata): ${hints.title}` : null,
+    hints.publishedTime ? `Published time (from site metadata): ${hints.publishedTime}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return runExtraction([
+    {
+      role: 'system',
+      content: [
+        'You extract structured metadata from press coverage, articles, or blog posts about Gurucharan Das and/or the Centre for Civil Society (CCS).',
+        '',
+        'Field-specific guidance:',
+        '- publication: the journal, newspaper, website, or house name (e.g. "The Times of India", "CCS Blog"). Use "Unknown" only if truly undeterminable.',
+        '- date: publication date, prefer YYYY-MM-DD. If a "Published time" hint is given below, trust it over any date you infer from the prose. If only a year or month is known, give your best partial guess. Use "Unknown" only as a last resort.',
+        AUTHOR_GUIDANCE,
+        '- summary: 2-4 sentences summarizing the piece, focused on what it covers regarding Gurucharan Das and/or CCS.',
+      ].join('\n'),
+    },
+    {
+      role: 'user',
+      content: `URL: ${url}${hintLines ? `\n${hintLines}` : ''}\n\nPage content:\n${budgetContent(articleText, hints.title)}`,
+    },
+  ]);
+}
+
+/**
+ * Same extraction, but reading a PHOTOGRAPH of a physical/print clipping
+ * instead of web page text — for coverage that only exists in a newspaper
+ * or magazine with no online article. Uses OpenAI's vision input; the model
+ * has to read the photographed masthead/byline/dateline directly, which is
+ * inherently less reliable than clean web text (skew, newsprint texture,
+ * folds, partial crops), so results are meant to be reviewed/edited before
+ * filing, not trusted blindly the way the URL flow is.
+ */
+export async function extractFieldsFromImage(imageDataUrl: string): Promise<ExtractedFields> {
+  return runExtraction([
+    {
+      role: 'system',
+      content: [
+        'You are reading a PHOTOGRAPH of a physical, printed news clipping (newspaper or magazine) about Gurucharan Das and/or the Centre for Civil Society (CCS) — not a clean web page. Expect newsprint texture, skewed angles, folds, glare, or partial crops, and do your best to read through that.',
+        '',
+        'Field-specific guidance:',
+        '- publication: read the masthead/header of the clipping if visible (e.g. "The Times of India"). If the masthead isn\'t in frame, use "Unknown".',
+        '- date: any printed date on the clipping (edition date, dateline). Prefer YYYY-MM-DD if you can determine the full date; give your best partial guess (e.g. just a month/year) if only that much is legible. Use "Unknown" only if no date is legible at all.',
+        AUTHOR_GUIDANCE.replace('near the headline and/or right next to the publish date/timestamp', 'near the headline, in a byline line, or in a dateline'),
+        '- summary: 2-4 sentences summarizing what the clipping covers regarding Gurucharan Das and/or CCS, based on whatever body text is legible in the photo. If body text is largely illegible, summarize what you can tell from the headline/visible fragments and say so briefly.',
+      ].join('\n'),
+    },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Read this photographed news clipping and extract the fields.' },
+        { type: 'image_url', image_url: { url: imageDataUrl } },
+      ],
+    },
+  ]);
 }
 
 const WIRE_AGENCY_ALIASES: Record<string, string> = {

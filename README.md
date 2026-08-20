@@ -10,7 +10,8 @@ on demand.
 
 1. Create a project at [supabase.com](https://supabase.com) (free tier is fine).
 2. In the project, go to **SQL Editor → New query**, paste the contents of
-   `supabase/schema.sql`, and run it. This creates the `entries` table.
+   `supabase/schema.sql`, and run it. This creates the `entries` table and
+   the `clippings` storage bucket (for photographed physical clippings).
 3. Go to **Project Settings → API** and copy:
    - **Project URL** → this is `SUPABASE_URL`
    - **service_role key** (not the `anon` key) → this is `SUPABASE_SERVICE_ROLE_KEY`
@@ -69,12 +70,26 @@ Open http://localhost:3000.
 - `app/api/file` — `POST { url }`: fetches the page, extracts fields via OpenAI, inserts into Supabase.
 - `app/api/file-with-text` — `POST { url, text }`: same, but for when auto-fetch fails and someone pastes the article text.
 - `app/api/discover` — `POST { query }`: runs a keyword web search and flags which results are already filed.
-- `lib/extract.ts` — shared server-side helpers (page fetching, OpenAI call, search-result parsing).
-- `lib/supabaseClient.ts` — server-only Supabase client (service role key).
+- `app/api/extract-photo` — `POST { imageDataUrl }`: vision-extracts suggested fields from a photographed physical clipping. Preview only — doesn't save anything, so it's safe to retry.
+- `app/api/file-photo` — `POST { imageDataUrl, publication, date, author, summary }`: uploads the photo to the `clippings` storage bucket and inserts a `source_type: 'physical'` entry with the given (reviewed/edited) fields.
+- `lib/extract.ts` — shared server-side helpers (page fetching, OpenAI calls, search-result parsing).
+- `lib/supabaseClient.ts` — server-only Supabase client (service role key) + storage helpers.
+
+## Physical (print-only) clippings
+
+Coverage that only exists in print has no article URL, so it's filed differently:
+photograph the clipping, upload it in the "File a physical clipping" section, and
+OpenAI's vision reads the photo to suggest publication/date/author/summary — shown
+in an editable form so you can correct anything before saving (photographed
+newsprint is inherently less reliable to auto-read than clean web text). These
+entries (`source_type: 'physical'`) show up in their own "Physical clippings"
+shelf, separate from the online archive grid, with the photo as the card visual
+instead of an outbound link.
 
 ## Notes / things worth knowing
 
 - **"Discover new coverage" is on-demand, not a background monitor.** Click it whenever you want to check what's new; it doesn't run on a schedule by itself. If you want true always-on monitoring (e.g. a daily automatic sweep with notifications), that needs a scheduled job — Vercel Cron is a natural fit and can call `/api/discover` on a timer; ask if you want that wired up.
 - **Page fetching relies on a public reader service** (`r.jina.ai`) to get around the fact that most publisher sites block direct fetches — no key needed. Some paywalled or heavily scripted sites still won't come through — that's what the "paste the article text" fallback on the intake form is for.
 - **"Discover new coverage" runs a live web search via OpenAI's `web_search` tool** (Responses API), reusing `OPENAI_API_KEY` — no separate search-provider key required.
+- **Physical-clipping photos are resized/compressed client-side** (max 1600px, JPEG) before upload, both to keep the vision-extraction call cheap and to stay under Vercel's request body size limit.
 - Dependencies are installed and `npm run build` passes as of the last update to this repo.

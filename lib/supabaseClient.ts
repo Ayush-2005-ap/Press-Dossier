@@ -28,10 +28,20 @@ export const supabase = createClient(supabaseUrl, supabaseServiceRoleKey, {
 
 export type EntryRow = {
   id: string;
-  url: string;
+  url: string | null;
   publication: string;
   date: string;
   author: string;
   summary: string;
   added_at: string;
+  image_path: string | null;
+  source_type: 'online' | 'physical';
 };
+
+/** Storage bucket holding photographed physical/print clippings. Public,
+ *  so getPublicUrl() below returns a directly-usable <img> URL. */
+export const CLIPPINGS_BUCKET = 'clippings';
+
+export function publicImageUrl(imagePath: string): string {
+  return supabase.storage.from(CLIPPINGS_BUCKET).getPublicUrl(imagePath).data.publicUrl;
+}
